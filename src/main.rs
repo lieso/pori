@@ -10,6 +10,7 @@ use std::fs::File;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
+use dotenv;
 
 mod app;
 mod constants;
@@ -118,6 +119,8 @@ fn init_logging() {
 fn setup() {
     #[cfg(debug_assertions)]
     init_logging();
+
+    dotenv::dotenv().ok();
 }
 
 async fn run() -> Result<(), Errors> {
