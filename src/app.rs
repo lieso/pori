@@ -237,16 +237,17 @@ impl App {
                 let mut loading_context = loading_context_clone.write().unwrap();
 
                 match event {
-                    ProgressEvent::StageStart(stage) => {
+                    ProgressEvent::StageStart { id, parent, name } => {
                         loading_context
                             .stage_messages
-                            .push((stage.to_string(), Vec::new()));
+                            .push((id.to_string(), Vec::new()));
                     }
-                    ProgressEvent::StageDone(stage) => {
+                    ProgressEvent::StageDone { id } => {
+                        let stage = id.to_string();
                         if let Some((_, messages)) = loading_context
                             .stage_messages
                             .iter_mut()
-                            .find(|(s, _)| s == stage)
+                            .find(|(s, _)| *s == stage)
                         {
                             messages.push(StageMessage {
                                 message: format!("{} complete", stage),
@@ -258,11 +259,13 @@ impl App {
                         stage,
                         event_name,
                         tokens,
+                        cost
                     } => {
+                        let stage = stage.to_string();
                         if let Some((_, messages)) = loading_context
                             .stage_messages
                             .iter_mut()
-                            .find(|(s, _)| s == stage)
+                            .find(|(s, _)| *s == stage)
                         {
                             messages.push(StageMessage {
                                 message: event_name.to_string(),

@@ -3,6 +3,8 @@ use fern::Dispatch;
 use headless_chrome::{Browser, LaunchOptions};
 use log::LevelFilter;
 use parversion::provider::sqlite::SqliteProvider;
+use parversion::reasoner::openrouter::OpenRouterReasoner;
+use parversion::prompt_registry::PromptRegistry;
 use std::fs;
 use std::fs::File;
 use std::path::PathBuf;
@@ -36,6 +38,22 @@ fn parse_arguments() -> clap::ArgMatches {
                 .help("Display program version"),
         )
         .get_matches()
+}
+
+async fn init_reasoner() -> Result<Arc<OpenRouterReasoner>, Errors> {
+    log::info!("Initializing reasoner...");
+    log::info!("Using openrouter reasoner");
+
+    let prompts_dir = std::env::var("PORI_PROMPTS_DIR").unwrap_or_else(|_| {
+        "/Users/dave/sw/lieso/parversion/prompts".to_string()
+    });
+    log::info!("Location of prompts: {}", prompts_dir);
+
+    let prompt_registry = PromptRegistry::load(format!("file://{}", prompts_dir))
+        .map_err(|e| Errors::UnexpectedError(format!("Could not load prompts: {:?}", e)))?;
+
+    log::info!("Using OpenRouter reasoner");
+    Ok(Arc::new(OpenRouterReasoner::new(prompt_registry)))
 }
 
 async fn init_provider() -> Result<Arc<SqliteProvider>, Errors> {
@@ -114,9 +132,11 @@ async fn run() -> Result<(), Errors> {
 
     let provider = init_provider().await?;
 
+    let reasoner = init_reasoner().await?;
+
     let browser = init_browser().await?;
 
-    let context = Context::new(provider, browser);
+    let context = Context::new(provider, reasoner, browser);
 
     let mut terminal = ratatui::init();
     let mut app = App::new(context);

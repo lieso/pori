@@ -4,6 +4,7 @@ use std::path::Path;
 use headless_chrome::Browser;
 use parversion::prelude::{ExecutionContext, Metadata, Options};
 use parversion::provider::sqlite::SqliteProvider;
+use parversion::reasoner::openrouter::OpenRouterReasoner;
 use parversion::translation;
 use parversion::normalization;
 use parversion::document_format::DocumentFormat;
@@ -17,15 +18,17 @@ use crate::prelude::*;
 pub struct Context {
     browser: Browser,
     provider: Arc<SqliteProvider>,
+    reasoner: Arc<OpenRouterReasoner>,
     url: Option<String>,
     mode: Mode,
 }
 
 impl Context {
-    pub fn new(provider: Arc<SqliteProvider>, browser: Browser) -> Self {
+    pub fn new(provider: Arc<SqliteProvider>, reasoner: Arc<OpenRouterReasoner>, browser: Browser) -> Self {
         Context {
             browser,
             provider,
+            reasoner,
             url: None,
             mode: Mode::NavigationInput,
         }
@@ -93,7 +96,7 @@ impl Context {
 
         #[cfg(debug_assertions)]
         {
-            self.debug_document(&url, "input.html", &document);
+            self.debug_document(&url, "input.html", &document.to_string());
         }
 
 
@@ -101,21 +104,22 @@ impl Context {
 
 
         let options = Options {
-            origin: Some(url.clone()),
-            date: None,
             regenerate,
         };
 
         let metadata = Metadata {
+            url: Some(url.clone()),
+            date: None,
             document_type: Some(DocumentType::Html),
-            origin: url.clone(),
             role: DocumentRole::Instance,
+            lineage: None, // TODO: TLD? something else?
         };
 
         let document_format = DocumentFormat::default();
 
-        let normalized_document = normalization::normalize_text_to_document(
+        let normalized_documents = normalization::normalize_text_to_document(
             self.provider.clone(),
+            self.reasoner.clone(),
             document.clone(),
             &options,
             &metadata,
@@ -129,30 +133,36 @@ impl Context {
 
         #[cfg(debug_assertions)]
         {
-            self.debug_document(&url, "normalized.json", &normalized_document.to_string());
+            self.debug_document(&url, "normalized.json", &normalized_documents.first().unwrap().data.to_string());
         }
 
 
 
-        let content_type: Option<ContentType> = Content::match_content_names(normalized_document.metadata.semantic_content_types.unwrap());
+        let semantic_types = normalized_documents
+            .first()
+            .and_then(|d| d.metadata.semantic_content_types.clone())
+            .unwrap_or_default();
+        let content_type: Option<ContentType> = Content::match_content_names(semantic_types);
+
 
         if let Some(content_type) = content_type {
             let json_schema = Content::get_json_schema_by_content_type(&content_type);
 
             let options = Options {
-                origin: Some(url.clone()),
-                date: None,
                 regenerate,
             };
 
             let schema_metadata = Metadata {
+                url: None,
+                date: None,
                 document_type: Some(DocumentType::Json),
-                origin: url.clone(),
                 role: DocumentRole::Schema,
+                lineage: None,
             };
 
             let translated_document = translation::translate_text_to_document(
                 self.provider.clone(),
+                self.reasoner.clone(),
                 (document, &metadata),
                 (json_schema.to_string(), &schema_metadata),
                 &options,
