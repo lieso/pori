@@ -2,6 +2,9 @@
 name = "pori"
 version = "0.2.1"
 edition = "2024"
+license = "MIT"
+description = "Terminal web browser"
+repository = "https://github.com/lieso/pori"
 
 [dependencies]
 parversion = { git = "https://github.com/lieso/parversion", features = ["sqlite-provider"] }
