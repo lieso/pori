@@ -108,6 +108,36 @@ fn card(entry: &ContentItem, width: usize) -> ListItem<'static> {
     let title = entry.title.as_deref().unwrap_or("Untitled");
     lines.push(Line::styled(truncate(title, width), Style::new().fg(TITLE).bold()));
 
+    let mut meta: Vec<Span> = Vec::new();
+    if let Some(name) = entry.author.as_ref().and_then(|a| a.name.as_deref()) {
+        meta.push(Span::styled(name.to_string(), META));
+    }
+    if let Some(ts) = &entry.timestamp {
+        meta.push(Span::styled(ts.clone(), META))
+    }
+    if !meta.is_empty() {
+        let mut spans = Vec::new();
+        for (i, span) in meta.into_iter().enumerate() {
+            if i > 0 {
+                spans.push(Span::styled("  ·  ", META));
+            }
+            spans.push(span);
+        }
+        lines.push(Line::from(spans));
+    }
+
+    if let Some(content) = &entry.content {
+        lines.push(Line::styled(truncate(content, width), Style::new().fg(TEXT)));
+    }
+
+    if let Some(url) = &entry.url {
+        lines.push(Line::styled(
+            truncate(&url, width),
+            Style::new().fg(LINK).underlined(),
+        ));
+    }
+
+    lines.push(Line::default());
     ListItem::new(lines)
 }
 
