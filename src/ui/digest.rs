@@ -133,7 +133,7 @@ fn card(entry: &ContentItem, width: usize) -> ListItem<'static> {
     if let Some(url) = &entry.url {
         lines.push(Line::styled(
             truncate(&url, width),
-            Style::new().fg(LINK).underlined(),
+            Style::new().fg(LINK),
         ));
     }
 
