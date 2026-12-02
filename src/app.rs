@@ -21,9 +21,26 @@ use crate::constants::colors::{
 };
 use crate::content::ContentPayload;
 use crate::context::Context;
-use crate::loading_context::{LoadingContext, StageMessage};
+use crate::loading_context::{LoadingContext, StageStatus, StageEvent};
 use crate::prelude::*;
 use crate::ui::UI;
+
+const SPINNER: [&str; 4] = ["|", "/", "-", "\\"];
+
+fn group_events(events: &[StageEvent]) -> Vec<(String, usize, u64, f64)> {
+    let mut groups: Vec<(String, usize, u64, f64)> = Vec::new();
+    for e in events {
+        match groups.last_mut() {
+            Some(last) if last.0 == e.name => {
+                last.1 += 1;
+                last.2 += e.tokens;
+                last.3 += e.cost;
+            }
+            _ => groups.push((e.name.clone(), 1, e.tokens, e.cost)),
+        }
+    }
+    groups
+}
 
 pub struct App {
     context: Context,
@@ -238,46 +255,11 @@ impl App {
 
                 match event {
                     ProgressEvent::StageStart { id, parent, name } => {
-                        loading_context
-                            .stage_messages
-                            .push((id.to_string(), Vec::new()));
+                        loading_context.stage_started(&id.to_string(), parent.map(|p| p.to_string()).as_deref(), name);
                     }
-                    ProgressEvent::StageDone { id } => {
-                        let stage = id.to_string();
-                        if let Some((_, messages)) = loading_context
-                            .stage_messages
-                            .iter_mut()
-                            .find(|(s, _)| *s == stage)
-                        {
-                            messages.push(StageMessage {
-                                message: format!("{} complete", stage),
-                                tokens: 0,
-                            });
-                        }
-                    }
-                    ProgressEvent::Event {
-                        stage,
-                        event_name,
-                        tokens,
-                        cost
-                    } => {
-                        let stage = stage.to_string();
-                        if let Some((_, messages)) = loading_context
-                            .stage_messages
-                            .iter_mut()
-                            .find(|(s, _)| *s == stage)
-                        {
-                            messages.push(StageMessage {
-                                message: event_name.to_string(),
-                                tokens,
-                            });
-                        }
-
-                        *loading_context
-                            .stage_tokens
-                            .entry(stage.to_string())
-                            .or_insert(0) += tokens;
-                        loading_context.global_tokens += tokens;
+                    ProgressEvent::StageDone { id } => loading_context.stage_done(&id.to_string()),
+                    ProgressEvent::Event { stage, event_name, tokens, cost } => {
+                        loading_context.stage_event(&stage.to_string(), event_name, tokens, cost);
                     }
                 }
             }
@@ -323,87 +305,69 @@ impl App {
     }
 
     fn render_body(&mut self, area: Rect, buf: &mut Buffer) {
-        if let Some(loading_context) = &self.loading_context {
-            let mut lines: Vec<Line> = vec![Line::from(Span::styled(
+        let Some(loading) = &self.loading_context else {
+            self.ui.render(area, buf);
+            return;
+        };
+        let ctx = loading.read().unwrap();
+        let now = Instant::now();
+        let spinner = SPINNER[(ctx.started.elapsed().as_millis() / 120) as usize % SPINNER.len()];
+
+        let mut lines: Vec<Line> = vec![Line::from(Span::styled(
                 "Loading page",
-                Style::default()
-                    .add_modifier(Modifier::BOLD)
-                    .fg(Color::Magenta),
-            ))];
+                Style::default().add_modifier(Modifier::BOLD).fg(Color::Magenta),
+        ))];
 
-            let guard = loading_context.read().unwrap();
+        for stage in &ctx.stages {
+            let indent = "  ".repeat(stage.depth);
+            let end = stage.finished.unwrap_or(now);
+            let elapsed = format!("{:.1}s", end.duration_since(stage.started).as_secs_f32());
 
-            for (stage_name, messages) in &guard.stage_messages {
-                // Stage heading
+            let (icon, icon_style) = match &stage.status {
+                StageStatus::Running => (spinner, Style::default().fg(Color::Yellow)),
+                StageStatus::Done => ("✓", Style::default().fg(Color::Green)),
+                StageStatus::Failed(_) => ("✗", Style::default().fg(Color::Red)),
+            };
+
+            lines.push(Line::from(vec![
+                    Span::raw(indent.clone()),
+                    Span::styled(icon, icon_style),
+                    Span::raw(" "),
+                    Span::styled(stage.name.clone(), Style::default().add_modifier(Modifier::BOLD)),
+                    Span::styled(
+                        format!("  {elapsed}  {} tokens", stage.tokens),
+                        Style::default().fg(Color::DarkGray),
+                    ),
+            ]));
+
+            for (name, count, tokens, cost) in group_events(&stage.events) {
+                let count = if count > 1 { format!(" x{count}") } else { String::new() };
                 lines.push(Line::from(Span::styled(
-                    stage_name.clone(),
-                    Style::default()
-                        .add_modifier(Modifier::BOLD)
-                        .fg(Color::Yellow),
+                            format!("{indent}    - {name}{count}  {tokens} tokens  ${cost:.4}"),
+                            Style::default().fg(Color::Gray),
                 )));
-
-                // Stage messages
-                struct GroupedMessage<'a> {
-                    message: &'a str,
-                    count: usize,
-                    tokens: u64,
-                }
-
-                let mut grouped_messages: Vec<GroupedMessage> = Vec::new();
-
-                for message in messages {
-                    if let Some(last) = grouped_messages.last_mut()
-                        && last.message == message.message
-                    {
-                        last.count += 1;
-                        last.tokens += message.tokens;
-                        continue;
-                    }
-
-                    grouped_messages.push(GroupedMessage {
-                        message: &message.message,
-                        count: 1,
-                        tokens: message.tokens,
-                    });
-                }
-
-                for group in grouped_messages {
-                    let mut text = format!("    - {}", group.message);
-
-                    if group.count > 1 {
-                        text.push_str(&format!(" ({})", group.count));
-                    }
-
-                    text.push_str(&format!(" {} tokens", group.tokens));
-
-                    lines.push(Line::from(text));
-                }
-
-                // Stage tokens
-                if let Some(tokens) = &guard.stage_tokens.get(stage_name) {
-                    lines.push(Line::from(Span::styled(
-                        format!("   Stage tokens: {}", tokens),
-                        Style::default()
-                            .fg(Color::DarkGray)
-                            .add_modifier(Modifier::ITALIC),
-                    )));
-                }
-
-                lines.push(Line::default());
             }
 
-            // Total tokens
-            lines.push(Line::from(Span::styled(
-                format!("Total tokens: {}", &guard.global_tokens),
-                Style::default()
-                    .add_modifier(Modifier::BOLD)
-                    .fg(Color::Green),
-            )));
-
-            Paragraph::new(lines).render(area, buf);
-        } else {
-            self.ui.render(area, buf);
+            if let StageStatus::Failed(msg) = &stage.status {
+                lines.push(Line::from(Span::styled(
+                            format!("{indent}    {msg}"),
+                            Style::default().fg(Color::Red),
+                )));
+            }
         }
+
+        lines.push(Line::default());
+        lines.push(Line::from(Span::styled(
+                    format!(
+                        "Elapsed {:.1}s   Total tokens: {}   Cost: ${:.4}",
+                        ctx.started.elapsed().as_secs_f32(),
+                        ctx.total_tokens,
+                        ctx.total_cost,
+                    ),
+                    Style::default().add_modifier(Modifier::BOLD).fg(Color::Green),
+        )));
+
+        Paragraph::new(lines).render(area, buf);
     }
 
     fn render_status_bar(&mut self, area: Rect, buf: &mut Buffer) {
