@@ -9,7 +9,7 @@ pub enum ContentType {
     Digest,
 }
 
-const DIGEST_NAMES: &[&str] = &["digest", "feed", "aggregator", "list"];
+const DIGEST_NAMES: &[&str] = &["digest", "feed", "aggregator", "list", "post", "submission", "story", "submission_feed"];
 
 #[derive(Debug, Clone)]
 pub enum ContentPayload {
