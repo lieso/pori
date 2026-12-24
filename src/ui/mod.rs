@@ -2,14 +2,17 @@ use crossterm::event::KeyEvent;
 use ratatui::{buffer::Buffer, layout::Rect};
 
 mod digest;
+mod discussion;
 
 use crate::content::{ContentPayload, ContentType};
 use crate::prelude::*;
 use digest::DigestApp;
+use discussion::DiscussionApp;
 
 pub struct UI {
     content_type: Option<ContentType>,
     digest: Option<DigestApp>,
+    discussion: Option<DiscussionApp>,
 }
 
 impl UI {
@@ -17,6 +20,7 @@ impl UI {
         UI {
             content_type: None,
             digest: None,
+            discussion: None,
         }
     }
 
@@ -25,6 +29,13 @@ impl UI {
             ContentType::Digest => {
                 self.content_type = Some(ContentType::Digest);
                 self.digest = Some(DigestApp::new());
+                self.discussion = None;
+            }
+            ContentType::Discussion => {
+                self.content_type = Some(ContentType::Discussion);
+                self.digest = None;
+                self.discussion = Some(DiscussionApp::new());
+
             }
         }
     }
@@ -40,6 +51,15 @@ impl UI {
                     app.run(digest);
                 }
             }
+            ContentPayload::Discussion(discussion) => {
+                if let Some(app) = &mut self.discussion {
+                    app.run(discussion);
+                } else {
+                    self.set_content_type(ContentType::Discussion);
+                    let app = &mut self.discussion.as_mut().unwrap();
+                    app.run(discussion);
+                }
+            }
         }
     }
 
@@ -47,6 +67,11 @@ impl UI {
         match self.content_type {
             Some(ContentType::Digest) => {
                 if let Some(app) = &mut self.digest {
+                    app.render(area, buf);
+                }
+            }
+            Some(ContentType::Discussion) => {
+                if let Some(app) = &mut self.discussion {
                     app.render(area, buf);
                 }
             }
@@ -58,6 +83,11 @@ impl UI {
         match self.content_type {
             Some(ContentType::Digest) => {
                 if let Some(app) = &mut self.digest {
+                    return app.handle_key_event(key_event);
+                }
+            }
+            Some(ContentType::Discussion) => {
+                if let Some(app) = &mut self.discussion {
                     return app.handle_key_event(key_event);
                 }
             }
