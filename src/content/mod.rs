@@ -12,7 +12,7 @@ pub enum ContentType {
     Discussion,
 }
 
-const DIGEST_NAMES: &[&str] = &["digest", "feed", "aggregator", "list", "post", "submission", "story", "submission_feed"];
+const DIGEST_NAMES: &[&str] = &["digest", "feed", "aggregator", "list", "submission", "story", "submission_feed"];
 const DISCUSSION_NAMES: &[&str] = &["comment", "reply", "message", "comment_entry", "user_comment", "discussion_post", "comment_feed", "comment_stream", "comment_listing", "comment_section"];
 
 #[derive(Debug, Clone)]

@@ -234,7 +234,10 @@ impl App {
 
     fn handle_action(&mut self, action: Action) {
         match action {
-            //Action::Open(_url) => unimplemented!(),
+            Action::Open(url) => {
+                self.context.set_url(url);
+                self.navigate(false);
+            }
             Action::OpenUsingRenderingEngine(url) => {
                 self.context.open_using_system(url);
             }

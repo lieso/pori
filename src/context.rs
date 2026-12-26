@@ -144,7 +144,6 @@ impl Context {
             .unwrap_or_default();
         let content_type: Option<ContentType> = Content::match_content_names(semantic_types);
 
-
         if let Some(content_type) = content_type {
             let json_schema = Content::get_json_schema_by_content_type(&content_type);
 
@@ -159,6 +158,8 @@ impl Context {
                 role: DocumentRole::Schema,
                 lineage: None,
             };
+
+            log::debug!("json_schema: {}", json_schema);
 
             let translated_document = translation::translate_text_to_document(
                 self.provider.clone(),

@@ -99,7 +99,25 @@ pub struct Reply {
     pub author: Option<Author>,
     pub reply_timestamp: Option<String>,
     pub score: Option<String>,
+    #[serde(default, deserialize_with = "deserialize_reply_children")]
     pub replies: Vec<Reply>,
+}
+
+fn deserialize_reply_children<'de, D>(deserializer: D) -> Result<Vec<Reply>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Children {
+        Many(Vec<Reply>),
+        One(Reply),
+    }
+
+    Ok(match Children::deserialize(deserializer)? {
+        Children::Many(replies) => replies,
+        Children::One(reply) => vec![reply],
+    })
 }
 
 #[derive(Deserialize, Clone, Debug)]

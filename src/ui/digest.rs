@@ -74,12 +74,15 @@ impl DigestApp {
 
         StatefulWidget::render(list, body, buf, &mut self.list_state);
 
-        let hints = Line::from(vec![
+        let mut hints = vec![
             key("j/k"), hint(" move   "),
-            key("enter"), hint(" open   "),
-            key("d"), hint(" discussion"),
-        ]);
-        hints.render(footer, buf);
+            key("enter"), hint(" open"),
+        ];
+        if self.selected_discussion_url().is_some() {
+            hints.extend([hint("   "), key("d"), hint(" discussion")]);
+        }
+
+        Line::from(hints).render(footer, buf);
     }
 
     pub fn handle_key_event(&mut self, key_event: KeyEvent) -> Option<Action> {
@@ -89,7 +92,11 @@ impl DigestApp {
             KeyCode::Char('g') => self.list_state.select_first(),
             KeyCode::Char('G') => self.list_state.select_last(),
             KeyCode::Enter => return self.open(|e| e.url.clone()),
-            KeyCode::Char('d') => return self.open(|e| e.discussion_url.clone()),
+            KeyCode::Char('d') => {
+                return self
+                    .selected_discussion_url()
+                    .map(|url| Action::Open(url.to_owned()));
+                }
             _ => {}
         }
         None
@@ -99,6 +106,15 @@ impl DigestApp {
         let digest = self.digest.as_ref()?;
         let entry = digest.entries.get(self.list_state.selected()?)?;
         pick(entry).map(Action::OpenUsingRenderingEngine)
+    }
+
+    fn selected_discussion_url(&self) -> Option<&str> {
+        self.digest
+            .as_ref()?
+            .entries
+            .get(self.list_state.selected()?)?
+            .discussion_url
+            .as_deref()
     }
 }
 

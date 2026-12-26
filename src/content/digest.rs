@@ -9,10 +9,6 @@ pub const JSON_SCHEMA: &str = r#"
   "type": "object",
   "description": "A digest is a type of digital platform or webpage that aggregates and presents a curated collection of content, typically organized in a concise and accessible format. It may be algorithmically generated, or derived from user submissions. These often feature summaries, snippets, or headlines that provide a quick overview of the content. Digests are designed to facilitate easy browsing and discovery, allowing users to quickly scan through a variety of topics and delve deeper into those of interest. They often include user interactions such as comments, votes, or recommendations",
   "properties": {
-    "title": {
-      "type": "string",
-      "description": "The title of the website or page."
-    },
     "entries": {
       "type": "array",
       "description": "A list of content items on the page.",
