@@ -93,10 +93,36 @@ pub struct ContentItem {
     pub title: Option<String>,
     pub content: Option<String>,
     pub url: Option<String>,
+    #[serde(
+        default,
+        rename = "discussionUrl",
+        alias = "discussion_url",
+        deserialize_with = "deserialize_discussion_url"
+    )]
     pub discussion_url: Option<String>,
     pub author: Option<Author>,
     pub timestamp: Option<String>,
     pub score: Option<String>,
+}
+
+fn deserialize_discussion_url<'de, D>(deserializer: D) -> Result<Option<String>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum DiscussionUrl {
+        One(String),
+        Many(Vec<String>),
+    }
+
+    let url = match Option::<DiscussionUrl>::deserialize(deserializer)? {
+        Some(DiscussionUrl::One(url)) => Some(url),
+        Some(DiscussionUrl::Many(urls)) => urls.into_iter().next(),
+        None => None,
+    };
+
+    Ok(url.map(|url| url.trim().to_owned()).filter(|url| !url.is_empty()))
 }
 
 #[derive(Deserialize, Clone, Debug)]

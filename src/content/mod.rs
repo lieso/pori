@@ -60,6 +60,8 @@ impl Content {
                     ))
                 })?;
 
+                log::debug!("digest: {:?}", digest);
+
                 Ok(ContentPayload::Digest(digest))
             }
             ContentType::Discussion => {
