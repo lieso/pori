@@ -86,44 +86,61 @@ impl Digest {
 
 #[derive(Deserialize, Clone, Debug)]
 pub struct ContentItem {
+    #[serde(default, deserialize_with = "deserialize_first_string")]
     pub title: Option<String>,
+    #[serde(default, deserialize_with = "deserialize_first_string")]
     pub content: Option<String>,
+    #[serde(default, deserialize_with = "deserialize_first_string")]
     pub url: Option<String>,
     #[serde(
         default,
         rename = "discussionUrl",
         alias = "discussion_url",
-        deserialize_with = "deserialize_discussion_url"
+        deserialize_with = "deserialize_first_string"
     )]
     pub discussion_url: Option<String>,
+    #[serde(default, deserialize_with = "deserialize_first")]
     pub author: Option<Author>,
+    #[serde(default, deserialize_with = "deserialize_first_string")]
     pub timestamp: Option<String>,
+    #[serde(default, deserialize_with = "deserialize_first_string")]
     pub score: Option<String>,
 }
 
-fn deserialize_discussion_url<'de, D>(deserializer: D) -> Result<Option<String>, D::Error>
+fn deserialize_first<'de, D, T>(deserializer: D) -> Result<Option<T>, D::Error>
 where
     D: serde::Deserializer<'de>,
+    T: Deserialize<'de>,
 {
     #[derive(Deserialize)]
     #[serde(untagged)]
-    enum DiscussionUrl {
-        One(String),
-        Many(Vec<String>),
+    enum OneOrMany<T> {
+        Many(Vec<T>),
+        One(T),
     }
 
-    let url = match Option::<DiscussionUrl>::deserialize(deserializer)? {
-        Some(DiscussionUrl::One(url)) => Some(url),
-        Some(DiscussionUrl::Many(urls)) => urls.into_iter().next(),
+    Ok(match Option::<OneOrMany<T>>::deserialize(deserializer)? {
+        Some(OneOrMany::Many(values)) => values.into_iter().next(),
+        Some(OneOrMany::One(value)) => Some(value),
         None => None,
-    };
+    })
+}
 
-    Ok(url.map(|url| url.trim().to_owned()).filter(|url| !url.is_empty()))
+fn deserialize_first_string<'de, D>(deserializer: D) -> Result<Option<String>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let value: Option<String> = deserialize_first(deserializer)?;
+    Ok(value
+        .map(|value| value.trim().to_owned())
+        .filter(|value| !value.is_empty()))
 }
 
 #[derive(Deserialize, Clone, Debug)]
 pub struct Author {
+    #[serde(default, deserialize_with = "deserialize_first_string")]
     pub name: Option<String>,
+    #[serde(default, deserialize_with = "deserialize_first_string")]
     pub url: Option<String>,
 }
 

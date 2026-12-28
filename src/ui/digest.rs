@@ -125,6 +125,9 @@ fn card(entry: &ContentItem, width: usize) -> ListItem<'static> {
     lines.push(Line::styled(truncate(title, width), Style::new().fg(TITLE).bold()));
 
     let mut meta: Vec<Span> = Vec::new();
+    if let Some(score) = entry.score.as_deref().filter(|score| !score.trim().is_empty()) {
+        meta.push(Span::styled(format!("Score {}", score.trim()), SCORE));
+    }
     if let Some(name) = entry.author.as_ref().and_then(|a| a.name.as_deref()) {
         meta.push(Span::styled(name.to_string(), META));
     }
