@@ -2,30 +2,66 @@ use crate::prelude::*;
 
 pub mod digest;
 pub mod discussion;
+pub mod article;
 
 use crate::content::digest::{Digest, deserialize_to_digest};
 use crate::content::discussion::{Discussion, deserialize_to_discussion};
+use crate::content::article::{Article, deserialize_to_article};
 
 #[derive(Debug, Clone)]
 pub enum ContentType {
     Digest,
     Discussion,
+    Article,
 }
 
-const DIGEST_NAMES: &[&str] = &["digest", "feed", "aggregator", "list", "submission", "story", "submission_feed"];
-const DISCUSSION_NAMES: &[&str] = &["comment", "reply", "message", "comment_entry", "user_comment", "discussion_post", "comment_feed", "comment_stream", "comment_listing", "comment_section"];
+const DIGEST_NAMES: &[&str] = &[
+    "digest",
+    "feed",
+    "aggregator",
+    "list",
+    "submission",
+    "story",
+    "submission_feed"
+];
+const DISCUSSION_NAMES: &[&str] = &[
+    "comment",
+    "reply",
+    "message",
+    "comment_entry",
+    "user_comment",
+    "discussion_post",
+    "comment_feed",
+    "comment_stream",
+    "comment_listing",
+    "comment_section"
+];
+const ARTICLE_NAMES: &[&str] = &[
+    "article",
+    "news_article",
+    "feature_article",
+    "blog_post",
+    "essay",
+    "editorial",
+    "opinion_piece",
+];
 
 #[derive(Debug, Clone)]
 pub enum ContentPayload {
     Digest(digest::Digest),
     Discussion(discussion::Discussion),
+    Article(article::Article),
 }
 
 pub struct Content {}
 
 impl Content {
     pub fn match_content_names(content_names: Vec<String>) -> Option<ContentType> {
-        let known_names = [(DIGEST_NAMES, ContentType::Digest), (DISCUSSION_NAMES, ContentType::Discussion)];
+        let known_names = [
+            (DIGEST_NAMES, ContentType::Digest),
+            (DISCUSSION_NAMES, ContentType::Discussion),
+            (ARTICLE_NAMES, ContentType::Article),
+        ];
 
         for (names, content_type) in known_names {
             let has_match = content_names
@@ -44,6 +80,7 @@ impl Content {
         match content_type {
             ContentType::Digest => Digest::get_json_schema(),
             ContentType::Discussion => Discussion::get_json_schema(),
+            ContentType::Article => Article::get_json_schema(),
         }
     }
 
@@ -60,8 +97,6 @@ impl Content {
                     ))
                 })?;
 
-                log::debug!("digest: {:?}", digest);
-
                 Ok(ContentPayload::Digest(digest))
             }
             ContentType::Discussion => {
@@ -73,6 +108,16 @@ impl Content {
                 })?;
 
                 Ok(ContentPayload::Discussion(discussion))
+            }
+            ContentType::Article => {
+                let article: Article = deserialize_to_article(data).map_err(|e| {
+                    Errors::TranslationError(format!(
+                        "Could not deserialize translated content: {}",
+                        e
+                    ))
+                })?;
+
+                Ok(ContentPayload::Article(article))
             }
         }
     }

@@ -105,7 +105,7 @@ impl DigestApp {
     fn open(&self, pick: impl Fn(&ContentItem) -> Option<String>) -> Option<Action> {
         let digest = self.digest.as_ref()?;
         let entry = digest.entries.get(self.list_state.selected()?)?;
-        pick(entry).map(Action::OpenUsingRenderingEngine)
+        pick(entry).map(Action::Open)
     }
 
     fn selected_discussion_url(&self) -> Option<&str> {

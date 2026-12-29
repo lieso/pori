@@ -3,16 +3,19 @@ use ratatui::{buffer::Buffer, layout::Rect};
 
 mod digest;
 mod discussion;
+mod article;
 
 use crate::content::{ContentPayload, ContentType};
 use crate::prelude::*;
 use digest::DigestApp;
 use discussion::DiscussionApp;
+use article::ArticleApp;
 
 pub struct UI {
     content_type: Option<ContentType>,
     digest: Option<DigestApp>,
     discussion: Option<DiscussionApp>,
+    article: Option<ArticleApp>,
 }
 
 impl UI {
@@ -21,6 +24,7 @@ impl UI {
             content_type: None,
             digest: None,
             discussion: None,
+            article: None,
         }
     }
 
@@ -28,14 +32,21 @@ impl UI {
         match content_type {
             ContentType::Digest => {
                 self.content_type = Some(ContentType::Digest);
+                self.article = None;
                 self.digest = Some(DigestApp::new());
                 self.discussion = None;
             }
             ContentType::Discussion => {
                 self.content_type = Some(ContentType::Discussion);
+                self.article = None;
                 self.digest = None;
                 self.discussion = Some(DiscussionApp::new());
-
+            }
+            ContentType::Article => {
+                self.content_type = Some(ContentType::Article);
+                self.digest = None;
+                self.discussion = None;
+                self.article = Some(ArticleApp::new());
             }
         }
     }
@@ -60,6 +71,15 @@ impl UI {
                     app.run(discussion);
                 }
             }
+            ContentPayload::Article(article) => {
+                if let Some(app) = &mut self.article {
+                    app.run(article);
+                } else {
+                    self.set_content_type(ContentType::Article);
+                    let app = &mut self.article.as_mut().unwrap();
+                    app.run(article);
+                }
+            }
         }
     }
 
@@ -72,6 +92,11 @@ impl UI {
             }
             Some(ContentType::Discussion) => {
                 if let Some(app) = &mut self.discussion {
+                    app.render(area, buf);
+                }
+            }
+            Some(ContentType::Article) => {
+                if let Some(app) = &mut self.article {
                     app.render(area, buf);
                 }
             }
@@ -88,6 +113,11 @@ impl UI {
             }
             Some(ContentType::Discussion) => {
                 if let Some(app) = &mut self.discussion {
+                    return app.handle_key_event(key_event);
+                }
+            }
+            Some(ContentType::Article) => {
+                if let Some(app) = &mut self.article {
                     return app.handle_key_event(key_event);
                 }
             }
