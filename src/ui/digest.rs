@@ -76,6 +76,7 @@ impl DigestApp {
 
         let mut hints = vec![
             key("j/k"), hint(" move   "),
+            key("o"), hint(" open in browser   "),
             key("enter"), hint(" open"),
         ];
         if self.selected_discussion_url().is_some() {
@@ -91,7 +92,8 @@ impl DigestApp {
             KeyCode::Char('k') | KeyCode::Up => self.list_state.select_previous(),
             KeyCode::Char('g') => self.list_state.select_first(),
             KeyCode::Char('G') => self.list_state.select_last(),
-            KeyCode::Enter => return self.open(|e| e.url.clone()),
+            KeyCode::Enter => return self.open(Action::Open),
+            KeyCode::Char('o') => return self.open(Action::OpenUsingRenderingEngine),
             KeyCode::Char('d') => {
                 return self
                     .selected_discussion_url()
@@ -102,10 +104,10 @@ impl DigestApp {
         None
     }
 
-    fn open(&self, pick: impl Fn(&ContentItem) -> Option<String>) -> Option<Action> {
+    fn open(&self, action: impl FnOnce(String) -> Action) -> Option<Action> {
         let digest = self.digest.as_ref()?;
         let entry = digest.entries.get(self.list_state.selected()?)?;
-        pick(entry).map(Action::Open)
+        entry.url.clone().map(action)
     }
 
     fn selected_discussion_url(&self) -> Option<&str> {
