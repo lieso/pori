@@ -10,6 +10,7 @@ use parversion::normalization;
 use parversion::document_format::DocumentFormat;
 use parversion::document::{DocumentType, DocumentRole};
 use std::sync::Arc;
+use headless_chrome::protocol::cdp::Target::CreateTarget;
 
 use crate::content::{Content, ContentPayload, ContentType};
 use crate::prelude::*;
@@ -243,10 +244,21 @@ impl Context {
             return Err(Errors::InvalidUrl);
         }
 
-        let tab = self
-            .browser
-            .new_tab()
-            .map_err(|e| Errors::BrowserError(e.to_string()))?;
+        let tab = self.browser.new_tab_with_options(CreateTarget {
+            url: "about:blank".to_string(),
+            background: Some(true),
+            new_window: Some(false),
+            left: None,
+            top: None,
+            width: None,
+            height: None,
+            window_state: None,
+            browser_context_id: None,
+            enable_begin_frame_control: None,
+            for_tab: None,
+            hidden: None,
+        })
+        .map_err(|e| Errors::BrowserError(e.to_string()))?;
 
         tab.navigate_to(&url)
             .map_err(|e| Errors::BrowserError(e.to_string()))?;
