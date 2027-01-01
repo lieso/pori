@@ -133,6 +133,24 @@ impl App {
                 if is_valid_url(&url) {
                     self.context.set_url(url);
                     self.navigate(false);
+                } else {
+
+
+                    // ======================================================================================================
+                    // TODO: stopgap=
+                    let input = url;
+                    let search_url = url::Url::parse_with_params(
+                        "https://kagi.com/search",
+                        &[("q", input)],
+                    )
+                    .ok()?;
+
+                    self.context.set_url(search_url.to_string());
+                    self.navigate(false);
+                    // ======================================================================================================
+
+
+
                 }
             }
             _ => {}

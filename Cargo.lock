@@ -2246,6 +2246,7 @@ dependencies = [
  "serde_json",
  "simple-logging",
  "tokio",
+ "url",
 ]
 
 [[package]]
