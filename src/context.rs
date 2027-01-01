@@ -122,7 +122,7 @@ impl Context {
 
 
 
-        const MAX_RETRIES: usize = 2;
+        const MAX_RETRIES: usize = 13;
         const RETRY_DELAY_MS: u64 = 1000;
 
         let mut retries = 0;

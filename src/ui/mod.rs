@@ -4,18 +4,21 @@ use ratatui::{buffer::Buffer, layout::Rect};
 mod digest;
 mod discussion;
 mod article;
+mod search;
 
 use crate::content::{ContentPayload, ContentType};
 use crate::prelude::*;
 use digest::DigestApp;
 use discussion::DiscussionApp;
 use article::ArticleApp;
+use search::SearchApp;
 
 pub struct UI {
     content_type: Option<ContentType>,
     digest: Option<DigestApp>,
     discussion: Option<DiscussionApp>,
     article: Option<ArticleApp>,
+    search: Option<SearchApp>,
 }
 
 impl UI {
@@ -25,6 +28,7 @@ impl UI {
             digest: None,
             discussion: None,
             article: None,
+            search: None,
         }
     }
 
@@ -32,21 +36,31 @@ impl UI {
         match content_type {
             ContentType::Digest => {
                 self.content_type = Some(ContentType::Digest);
+                self.search = None;
                 self.article = None;
                 self.digest = Some(DigestApp::new());
                 self.discussion = None;
             }
             ContentType::Discussion => {
                 self.content_type = Some(ContentType::Discussion);
+                self.search = None;
                 self.article = None;
                 self.digest = None;
                 self.discussion = Some(DiscussionApp::new());
             }
             ContentType::Article => {
                 self.content_type = Some(ContentType::Article);
+                self.search = None;
                 self.digest = None;
                 self.discussion = None;
                 self.article = Some(ArticleApp::new());
+            }
+            ContentType::Search => {
+                self.content_type = Some(ContentType::Search);
+                self.digest = None;
+                self.discussion = None;
+                self.article = None;
+                self.search = Some(SearchApp::new());
             }
         }
     }
@@ -80,6 +94,15 @@ impl UI {
                     app.run(article);
                 }
             }
+            ContentPayload::Search(search) => {
+                if let Some(app) = &mut self.search {
+                    app.run(search);
+                } else {
+                    self.set_content_type(ContentType::Search);
+                    let app = &mut self.search.as_mut().unwrap();
+                    app.run(search);
+                }
+            }
         }
     }
 
@@ -97,6 +120,11 @@ impl UI {
             }
             Some(ContentType::Article) => {
                 if let Some(app) = &mut self.article {
+                    app.render(area, buf);
+                }
+            }
+            Some(ContentType::Search) => {
+                if let Some(app) = &mut self.search {
                     app.render(area, buf);
                 }
             }
@@ -118,6 +146,11 @@ impl UI {
             }
             Some(ContentType::Article) => {
                 if let Some(app) = &mut self.article {
+                    return app.handle_key_event(key_event);
+                }
+            }
+            Some(ContentType::Search) => {
+                if let Some(app) = &mut self.search {
                     return app.handle_key_event(key_event);
                 }
             }

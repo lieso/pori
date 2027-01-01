@@ -140,7 +140,7 @@ impl App {
                     // TODO: stopgap=
                     let input = url;
                     let search_url = url::Url::parse_with_params(
-                        "https://kagi.com/search",
+                        "https://dogpile.com/search",
                         &[("q", input)],
                     )
                     .ok()?;

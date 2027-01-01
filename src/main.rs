@@ -87,7 +87,7 @@ async fn init_browser() -> Result<Browser, Errors> {
     log::info!("Initializing web browser...");
 
     Browser::new(LaunchOptions {
-        headless: true,
+        headless: false,
         idle_browser_timeout: Duration::MAX,
         ..Default::default()
     })

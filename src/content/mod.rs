@@ -3,16 +3,19 @@ use crate::prelude::*;
 pub mod digest;
 pub mod discussion;
 pub mod article;
+pub mod search;
 
 use crate::content::digest::{Digest, deserialize_to_digest};
 use crate::content::discussion::{Discussion, deserialize_to_discussion};
 use crate::content::article::{Article, deserialize_to_article};
+use crate::content::search::{Search, deserialize_to_search};
 
 #[derive(Debug, Clone)]
 pub enum ContentType {
     Digest,
     Discussion,
     Article,
+    Search,
 }
 
 const DIGEST_NAMES: &[&str] = &[
@@ -47,12 +50,19 @@ const ARTICLE_NAMES: &[&str] = &[
     "editorial",
     "opinion_piece",
 ];
+const SEARCH_NAMES: &[&str] = &[
+    "search_result",
+    "result_item",
+    "listing",
+    "web_result",
+];
 
 #[derive(Debug, Clone)]
 pub enum ContentPayload {
     Digest(digest::Digest),
     Discussion(discussion::Discussion),
     Article(article::Article),
+    Search(search::Search),
 }
 
 pub struct Content {}
@@ -63,6 +73,7 @@ impl Content {
             (DIGEST_NAMES, ContentType::Digest),
             (DISCUSSION_NAMES, ContentType::Discussion),
             (ARTICLE_NAMES, ContentType::Article),
+            (SEARCH_NAMES, ContentType::Search),
         ];
 
         let content_names: std::collections::HashSet<String> = content_names
@@ -93,6 +104,7 @@ impl Content {
             ContentType::Digest => Digest::get_json_schema(),
             ContentType::Discussion => Discussion::get_json_schema(),
             ContentType::Article => Article::get_json_schema(),
+            ContentType::Search => Search::get_json_schema(),
         }
     }
 
@@ -130,6 +142,16 @@ impl Content {
                 })?;
 
                 Ok(ContentPayload::Article(article))
+            }
+            ContentType::Search => {
+                let search: Search = deserialize_to_search(data).map_err(|e| {
+                    Errors::TranslationError(format!(
+                        "Could not deserialize translated content: {}",
+                        e
+                    ))
+                })?;
+
+                Ok(ContentPayload::Search(search))
             }
         }
     }
