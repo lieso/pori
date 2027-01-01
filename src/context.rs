@@ -142,7 +142,7 @@ impl Context {
             .first()
             .and_then(|d| d.metadata.semantic_content_types.clone())
             .unwrap_or_default();
-        let content_type: Option<ContentType> = Content::match_content_names(semantic_types);
+        let content_type: Option<ContentType> = Content::match_content_names(semantic_types.clone());
 
         if let Some(content_type) = content_type {
             let json_schema = Content::get_json_schema_by_content_type(&content_type);
@@ -185,9 +185,10 @@ impl Context {
 
             Ok(payload)
         } else {
-            Err(Errors::UnexpectedContentType(
-                "Could not match content type with any of expected types".to_string(),
-            ))
+            Err(Errors::UnexpectedContentType(format!(
+                "Could not match any expected content type. Received: {:?}",
+                semantic_types
+            )))
         }
     }
 

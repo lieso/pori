@@ -2069,7 +2069,7 @@ dependencies = [
 [[package]]
 name = "parversion"
 version = "0.1.0"
-source = "git+https://github.com/lieso/parversion#f9c712e385c207c18460262bebea7654ed4f038e"
+source = "git+https://github.com/lieso/parversion#456de30ad8ecd6e50223986c94e079a2592f6895"
 dependencies = [
  "async-recursion",
  "async-trait",
