@@ -43,3 +43,19 @@ pub fn to_safe_dir_name(input: &str) -> String {
 
     safe_name
 }
+
+pub fn normalize_url(input: &str) -> String {
+    let input = input.trim();
+
+    if input.is_empty() || input.contains("://") {
+        return input.to_owned();
+    }
+
+    let candidate = format!("https://{input}");
+
+    if !input.contains(char::is_whitespace) && is_valid_url(&candidate) {
+        candidate
+    } else {
+        input.to_owned()
+    }
+}

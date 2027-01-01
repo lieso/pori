@@ -128,7 +128,12 @@ impl App {
                 self.context.remove_last_char();
             }
             KeyCode::Enter => {
-                self.navigate(false);
+                let url = normalize_url(&self.context.url_to_string());
+
+                if is_valid_url(&url) {
+                    self.context.set_url(url);
+                    self.navigate(false);
+                }
             }
             _ => {}
         }
