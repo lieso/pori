@@ -22,7 +22,9 @@ const DIGEST_NAMES: &[&str] = &[
     "list",
     "submission",
     "story",
-    "submission_feed"
+    "submission_feed",
+    "forum_post",
+    "discussion_board",
 ];
 const DISCUSSION_NAMES: &[&str] = &[
     "comment",
@@ -56,24 +58,34 @@ pub enum ContentPayload {
 pub struct Content {}
 
 impl Content {
-    pub fn match_content_names(content_names: Vec<String>) -> Option<ContentType> {
+    pub fn match_content_names(content_names: &[String]) -> Option<ContentType> {
         let known_names = [
             (DIGEST_NAMES, ContentType::Digest),
             (DISCUSSION_NAMES, ContentType::Discussion),
             (ARTICLE_NAMES, ContentType::Article),
         ];
 
-        for (names, content_type) in known_names {
-            let has_match = content_names
-                .iter()
-                .any(|item| names.contains(&item.to_lowercase().as_str()));
+        let content_names: std::collections::HashSet<String> = content_names
+            .iter()
+            .map(|name| name.to_lowercase())
+            .collect();
 
-            if has_match {
-                return Some(content_type);
+        let mut best_match = None;
+        let mut best_score = 0;
+
+        for (names, content_type) in known_names {
+            let score = names
+                .iter()
+                .filter(|&&name| content_names.contains(name))
+                .count();
+
+            if score > best_score {
+                best_score = score;
+                best_match = Some(content_type);
             }
         }
 
-        None
+        best_match
     }
 
     pub fn get_json_schema_by_content_type(content_type: &ContentType) -> &str {

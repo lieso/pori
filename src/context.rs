@@ -142,7 +142,7 @@ impl Context {
             .first()
             .and_then(|d| d.metadata.semantic_content_types.clone())
             .unwrap_or_default();
-        let content_type: Option<ContentType> = Content::match_content_names(semantic_types.clone());
+        let content_type = Content::match_content_names(&semantic_types);
 
         if let Some(content_type) = content_type {
             let json_schema = Content::get_json_schema_by_content_type(&content_type);
