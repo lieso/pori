@@ -89,7 +89,9 @@ impl Context {
     ) -> Result<ContentPayload, Errors> {
         log::trace!("In open");
 
-        let document = self.fetch_document()?;
+        let tab = self.navigate_to_document()?;
+        let mut document = self.extract_document(&tab)?;
+
         let url = self
             .get_url()
             .ok_or_else(|| Errors::UnexpectedError("URL not found".into()))?;
@@ -117,31 +119,71 @@ impl Context {
 
         let document_format = DocumentFormat::default();
 
-        let normalized_documents = normalization::normalize_text_to_document(
-            self.provider.clone(),
-            self.reasoner.clone(),
-            document.clone(),
-            &options,
-            &metadata,
-            &document_format,
-            execution_context.clone()
-        )
-        .await
-        .map_err(|e| {
-            Errors::NormalizationError(format!("Could not normalize paage: {:?}", e))
-        })?;
-
-        #[cfg(debug_assertions)]
-        {
-            self.debug_document(&url, "normalized.json", &normalized_documents.first().unwrap().data.to_string());
-        }
 
 
 
-        let semantic_types = normalized_documents
-            .first()
-            .and_then(|d| d.metadata.semantic_content_types.clone())
-            .unwrap_or_default();
+        const MAX_RETRIES: usize = 2;
+        const RETRY_DELAY_MS: u64 = 1000;
+
+        let mut retries = 0;
+
+        let (document, semantic_types) = loop {
+            let document = self.extract_document(&tab)?;
+
+            #[cfg(debug_assertions)]
+            {
+                self.debug_document(&url, "input.html", &document);
+            }
+
+            let normalized_documents = normalization::normalize_text_to_document(
+                self.provider.clone(),
+                self.reasoner.clone(),
+                document.clone(),
+                &options,
+                &metadata,
+                &document_format,
+                execution_context.clone(),
+            )
+            .await
+            .map_err(|e| {
+                Errors::NormalizationError(format!(
+                    "Could not normalize page: {:?}",
+                    e
+                ))
+            })?;
+
+            #[cfg(debug_assertions)]
+            if let Some(normalized) = normalized_documents.first() {
+                self.debug_document(
+                    &url,
+                    "normalized.json",
+                    &normalized.data.to_string(),
+                );
+            }
+
+            let semantic_types = normalized_documents
+                .first()
+                .and_then(|d| d.metadata.semantic_content_types.clone())
+                .unwrap_or_default();
+
+            if !semantic_types.is_empty() || retries >= MAX_RETRIES {
+                break (document, semantic_types);
+            }
+
+            retries += 1;
+
+            log::info!(
+                "No semantic content types detected. Retrying extraction ({}/{})",
+                retries,
+                MAX_RETRIES
+            );
+
+            tokio::time::sleep(
+                std::time::Duration::from_millis(RETRY_DELAY_MS)
+            )
+            .await;
+        };
+
         let content_type = Content::match_content_names(&semantic_types);
 
         if let Some(content_type) = content_type {
@@ -192,37 +234,35 @@ impl Context {
         }
     }
 
-    fn fetch_document(&self) -> Result<String, Errors> {
+    fn navigate_to_document(&self) -> Result<Arc<headless_chrome::Tab>, Errors> {
         let url = self
             .get_url()
             .ok_or_else(|| Errors::UnexpectedError("URL not found".into()))?;
 
         if !is_valid_url(&url) {
-            log::warn!("url is not valid: {}", url);
             return Err(Errors::InvalidUrl);
         }
 
         let tab = self
             .browser
             .new_tab()
-            .map_err(|e| Errors::BrowserError(format!("Could not create new tab: {}", e)))?;
+            .map_err(|e| Errors::BrowserError(e.to_string()))?;
 
         tab.navigate_to(&url)
-            .map_err(|e| Errors::BrowserError(format!("Could not navigate: {}", e)))?;
+            .map_err(|e| Errors::BrowserError(e.to_string()))?;
 
         tab.wait_until_navigated()
-            .map_err(|e| Errors::BrowserError(format!("Could not wait: {}", e)))?;
+            .map_err(|e| Errors::BrowserError(e.to_string()))?;
 
-        let document = tab
-            .evaluate("document.documentElement.outerHTML", false)
-            .map_err(|e| Errors::BrowserError(format!("Could not evaluate JavaScript: {}", e)))?
-            .value
-            .ok_or_else(|| Errors::BrowserError("No content returned".into()))?
-            .as_str()
-            .ok_or_else(|| Errors::BrowserError("Content is not a string".into()))?
-            .to_string();
+        Ok(tab)
+    }
 
-        Ok(document)
+    fn extract_document(
+        &self,
+        tab: &headless_chrome::Tab,
+    ) -> Result<String, Errors> {
+        tab.get_content()
+            .map_err(|e| Errors::BrowserError(e.to_string()))
     }
 
     fn debug_document(&self, dir_name: &str, name: &str, content: &str) {
